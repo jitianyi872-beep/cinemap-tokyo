@@ -124,7 +124,7 @@
     .st-price.norm { color: var(--text); }
     .st-price.prem { color: #d8b4fe; }
     .st-rule { font-size: 11px; color: var(--accent); margin-top: 2px; }
-    .official-link { display: block; text-align: center; margin-top: 12px; padding: 10px; background: #0284c7; color: #fff; font-weight: 700; font-size: 13px; border-radius: 10px; text-decoration: none; }
+    .official-link { display: block; text-align: center; margin-top: 12px; padding: 11px; background: #0284c7; color: #fff; font-weight: 800; font-size: 13px; border-radius: 10px; text-decoration: none; }
     .hint-box { margin-top: 12px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 10px; font-size: 12px; color: #fcd34d; line-height: 1.5; }
 
     /* モーダル */
@@ -196,7 +196,7 @@
   <div id="sheet-note" style="font-size:11px; color:#94a3b8; background:#0f172a; padding:6px 10px; border-radius:6px;"></div>
   <div class="showtime-list" id="sheet-showtimes"></div>
   <div id="sheet-hint"></div>
-  <a id="sheet-url" class="official-link" href="#" target="_blank" rel="noopener">公式サイトで上映時間・座席を見る ↗</a>
+  <a id="sheet-url" class="official-link" href="#" target="_blank" rel="noopener">劇場公式サイト・チケット購入ページへ ↗</a>
 </div>
 
 <!-- 割引手札モーダル -->
@@ -206,17 +206,19 @@
       <div class="sheet-title">🎟️ あなたの属性・割引手札</div>
       <button class="close-btn" onclick="closeWallet()">✕</button>
     </div>
-    <p style="font-size:12px; color:var(--muted);">2026年最新のチェーン別年齢条件・改定料金に厳密対応しています。</p>
+    <p style="font-size:12px; color:var(--muted);">U-25割・U-22割や劇場ごとの年齢条件に厳密対応しています。</p>
 
     <div class="modal-section">
-      <h4>1. 年齢・学生区分（シニア対象年齢の差に厳密対応）</h4>
+      <h4>1. 年齢・学生区分（U-25 / U-22 / シニア対象年齢に厳密対応）</h4>
       <div class="check-grid">
-        <label class="check-item"><input type="radio" name="age" value="general" checked> 一般（大人）</label>
+        <label class="check-item"><input type="radio" name="age" value="general" checked> 一般（26〜54歳）</label>
+        <label class="check-item"><input type="radio" name="age" value="u25"> 23〜25歳（U-25対象）</label>
+        <label class="check-item"><input type="radio" name="age" value="u22"> 19〜22歳（非学生/U-22）</label>
         <label class="check-item"><input type="radio" name="age" value="univ"> 大学生・専門学生</label>
         <label class="check-item"><input type="radio" name="age" value="high"> 高校生以下</label>
-        <label class="check-item"><input type="radio" name="age" value="senior55"> 55〜59歳 (イオンG.G対象)</label>
-        <label class="check-item"><input type="radio" name="age" value="senior60"> 60〜64歳 (TOHO/109等対象)</label>
-        <label class="check-item"><input type="radio" name="age" value="senior65"> 65歳以上 (全館シニア対象)</label>
+        <label class="check-item"><input type="radio" name="age" value="senior55"> 55〜59歳 (イオンG.G)</label>
+        <label class="check-item"><input type="radio" name="age" value="senior60"> 60〜64歳 (TOHO/109等)</label>
+        <label class="check-item"><input type="radio" name="age" value="senior65"> 65歳以上 (全館シニア)</label>
       </div>
     </div>
 
@@ -261,39 +263,43 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-// 2026年最新改定準拠・チェーン別料金マスター
+// 2026年最新改定準拠・チェーン別料金マスター（U-25 / U-22 / シニア年齢厳密対応）
 const CHAIN_RULES = {
-  toho_urban: { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: null, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / 都心8館のためレイト割引なし / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
-  toho:       { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1600, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / レイト ¥1,600 / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
-  smt:        { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / SMT会員火曜 ¥1,300 / シニア(60歳~) ¥1,400 / エポス割 ¥1,400" },
-  tjoy:       { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 無料KINEZO会員火・木 ¥1,400 / シニアは65歳以上 ¥1,300" },
-  sunshine:   { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1500 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / リワード会員木曜 ¥1,200 / シニアは65歳以上 ¥1,500" },
-  "109":      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / シネマポイント会員火曜・19日 ¥1,300 / シニア(60歳~) ¥1,300" },
-  "109_prem": { base: { general: 4500, univ: 4500, high: 4500, senior55: 4500, senior60: 4500, senior65: 4500 }, late: null, wed: 4500, first: 4500, note: "【特殊料金】全席プレミアムシート（飲食付）のため一般割引・映画の日対象外" },
-  united:     { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE金曜 ¥1,100〜1,300・常時 ¥1,500 / Pontaパス割 ¥1,400" },
-  aeon:       { base: { general: 1800, univ: 1500, high: 1000, senior55: 1300, senior60: 1300, senior65: 1300 }, late: 1300, wed: 1200, first: 1200, note: "基本 ¥1,800 / ハッピーマンデー・水曜・1日・20日 ¥1,200 / 55歳以上(G.G) ¥1,300(会員¥1,100)" },
-  tcg:        { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / TCGメンバーズカード提示で火・木 ¥1,200、常時 ¥1,400" },
-  cinemart:   { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・25日 ¥1,300 / TCGカード提示で火・木 ¥1,200、常時 ¥1,400" },
-  musashino:  { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 武蔵野館会員火曜 ¥1,200・常時 ¥1,500" },
-  ks:         { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,500" },
-  euro:       { base: { general: 2000, univ: 1400, high: 800, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "大学生 ¥1,400・高校生 ¥800 / 水曜・1日 ¥1,300 / 会員常時 ¥1,300" },
-  bunkamura:  { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: null, wed: 1300, first: 1300, note: "レイトなし / 水曜・1日 ¥1,300 / 無料MY Bunkamura会員火曜 ¥1,400" },
-  parco:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / PARCOカード優待常時 ¥1,500" },
-  imgforum:   { base: { general: 1900, univ: 1400, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1200, first: 1200, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,200 / レイト ¥1,400 / 会員常時 ¥1,200" },
-  ebisu:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE会員金曜 ¥1,300・常時 ¥1,500" },
-  humax:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・15日 ¥1,300 / セゾン木曜 ¥1,200 / エポス割 ¥1,400" },
-  bungeiza:   { base: { general: 1600, univ: 1400, high: 1100, senior55: 1600, senior60: 1200, senior65: 1200 }, late: 1200, wed: 1200, first: 1200, note: "【名画座・2本立て基本 ¥1,600】水曜・1日 ¥1,200 / レイト単館 ¥1,200 / 友の会 ¥1,250" },
-  cinemacity: { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / シネマシティズン会員平日 ¥1,100・土日祝 ¥1,400" },
-  uplink:     { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / UPLINK会員水曜 ¥1,100・常時 ¥1,500" },
-  citta:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / チネクラブ会員(無料)火・木 ¥1,300" },
-  odeza:      { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1200, senior65: 1200 }, late: 1400, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
-  indie:      { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1300, first: 1300, note: "独立系ミニシアター（水曜・1日 ¥1,300 / レイト ¥1,400 ※特別興行は公式確認）" }
+  toho_urban: { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: null, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / 都心8館のためレイト割引なし / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
+  toho:       { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1600, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / レイト ¥1,600 / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
+  smt:        { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / SMT会員火曜 ¥1,300 / シニア(60歳~) ¥1,400 / エポス割 ¥1,400" },
+  tjoy:       { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 無料KINEZO会員火・木 ¥1,400 / シニアは65歳以上 ¥1,300" },
+  sunshine:   { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1500 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / リワード会員木曜 ¥1,200 / シニアは65歳以上 ¥1,500" },
+  "109":      { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / シネマポイント会員火曜・19日 ¥1,300 / シニア(60歳~) ¥1,300" },
+  "109_prem": { base: { general: 4500, u25: 4500, u22: 4500, univ: 4500, high: 4500, senior55: 4500, senior60: 4500, senior65: 4500 }, late: null, wed: 4500, first: 4500, note: "【特殊料金】全席プレミアムシート（飲食付）のため一般割引・映画の日対象外" },
+  united:     { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE金曜 ¥1,100・常時 ¥1,500 / Pontaパス割 ¥1,400" },
+  aeon:       { base: { general: 1800, u25: 1800, u22: 1800, univ: 1500, high: 1000, senior55: 1300, senior60: 1300, senior65: 1300 }, late: 1300, wed: 1200, first: 1200, note: "基本 ¥1,800 / ハッピーマンデー・水曜・1日・20日 ¥1,200 / 55歳以上(G.G) ¥1,300(会員¥1,100)" },
+  tcg:        { base: { general: 2000, u25: 2000, u22: 1000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "【U-22対象】22歳以下常時 ¥1,000 / 水曜・1日 ¥1,300 / TCG会員火・木 ¥1,200、常時 ¥1,400" },
+  cinemart:   { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・25日 ¥1,300 / TCGカード提示で火・木 ¥1,200、常時 ¥1,400" },
+  musashino:  { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 武蔵野館会員火曜 ¥1,200・常時 ¥1,500" },
+  ks:         { base: { general: 1900, u25: 1900, u22: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,500" },
+  euro:       { base: { general: 2000, u25: 1400, u22: 1400, univ: 1400, high: 800, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,400 / 高校生 ¥800 / 水曜・1日 ¥1,300 / 会員常時 ¥1,300" },
+  bunkamura:  { base: { general: 2000, u25: 1500, u22: 1500, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: null, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,500 / レイトなし / 水曜・1日 ¥1,300 / MY Bunkamura火曜 ¥1,400" },
+  parco:      { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / PARCOカード優待常時 ¥1,500" },
+  imgforum:   { base: { general: 1900, u25: 1900, u22: 1900, univ: 1400, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1200, first: 1200, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,200 / レイト ¥1,400 / 会員常時 ¥1,200" },
+  ebisu:      { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE会員金曜 ¥1,300・常時 ¥1,500" },
+  humax:      { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・15日 ¥1,300 / セゾン木曜 ¥1,200 / エポス割 ¥1,400" },
+  bungeiza:   { base: { general: 1600, u25: 1600, u22: 1600, univ: 1400, high: 1100, senior55: 1600, senior60: 1200, senior65: 1200 }, late: 1200, wed: 1200, first: 1200, note: "【名画座・2本立て基本 ¥1,600】水曜・1日 ¥1,200 / レイト単館 ¥1,200 / 友の会 ¥1,250" },
+  cinemacity: { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "【U-25会員割】シネマシティズン会員(25歳以下含む)は平日 ¥1,100・土日祝 ¥1,400" },
+  uplink:     { base: { general: 2000, u25: 1100, u22: 1100, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,100（会員不要・身分証提示）/ UPLINK会員常時 ¥1,500" },
+  polepole:   { base: { general: 1900, u25: 1400, u22: 1400, univ: 1400, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,400 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
+  tollywood:  { base: { general: 1900, u25: 1400, u22: 1400, univ: 1400, high: 1000, senior55: 1900, senior60: 1200, senior65: 1200 }, late: 1400, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,400 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
+  k2:         { base: { general: 1900, u25: 1300, u22: 1300, univ: 1300, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1300, first: 1300, note: "【U-25割】25歳以下常時 ¥1,300 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
+  meigaza:    { base: { general: 1400, u25: 1400, u22: 1400, univ: 1200, high: 1000, senior55: 1400, senior60: 1100, senior65: 1100 }, late: 1100, wed: 1200, first: 1200, note: "【名画座・2本立て基本 ¥1,400】学生 ¥1,200 / シニア ¥1,100" },
+  citta:      { base: { general: 2000, u25: 2000, u22: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / チネクラブ会員(無料)火・木 ¥1,300" },
+  odeza:      { base: { general: 1900, u25: 1900, u22: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1200, senior65: 1200 }, late: 1400, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
+  indie:      { base: { general: 1900, u25: 1900, u22: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1300, first: 1300, note: "独立系ミニシアター（水曜・1日 ¥1,300 / レイト ¥1,400 ※特別興行は公式確認）" }
 };
 
 let ALL_CINEMAS = [];
 let AVAILABLE_DATES = [];
 let selectedDateStr = "";
-let userProfile = JSON.parse(localStorage.getItem("cinemap_profile_v5") || '{"age":"general","cards":[]}');
+let userProfile = JSON.parse(localStorage.getItem("cinemap_profile_v6") || '{"age":"general","cards":[]}');
 let filters = { upcoming: true, late: false, under1500: false };
 
 function getTodayStrJST() {
@@ -336,7 +342,6 @@ function buildDateTabs() {
 function selectDate(dStr) {
   selectedDateStr = dStr;
   const isToday = (dStr === getTodayStrJST());
-  // 今日以外を選んだときは「今から間に合う回」を自動解除して全時間帯を表示
   filters.upcoming = isToday;
   document.getElementById("chip-upcoming").classList.toggle("active", filters.upcoming);
   buildDateTabs();
@@ -353,7 +358,7 @@ function timeToMinutes(tStr) {
   return h * 60 + m;
 }
 
-// 2026年最新改定準拠・厳密料金計算エンジン
+// 2026年最新改定準拠・U-25/U-22対応厳密料金計算エンジン
 function calculateExactPrice(cinema, show, dateStr, profile) {
   const ruleDef = CHAIN_RULES[cinema.chain] || CHAIN_RULES.indie;
   if (cinema.chain === "109_prem") return { price: 4500, rule: "プレミアム均一料金（割引対象外）", hints: [] };
@@ -365,55 +370,50 @@ function calculateExactPrice(cinema, show, dateStr, profile) {
 
   let candidates = [];
   let hints = [];
+
+  const isU25Theater = ["euro", "bunkamura", "uplink", "polepole", "tollywood", "k2"].includes(cinema.chain);
+  const isU22Theater = (cinema.chain === "tcg");
+
   const ageLabels = {
     general: "一般料金",
-    univ: "大学生・専門割",
+    u25: isU25Theater ? "U-25割(25歳以下)" : "一般料金(U-25対象外館)",
+    u22: isU22Theater ? "アンダー22(22歳以下)" : isU25Theater ? "U-25割(25歳以下)" : "一般料金",
+    univ: isU22Theater ? "アンダー22(22歳以下)" : "大学生・専門割",
     high: "高校生以下割",
     senior55: cinema.chain === "aeon" ? "ハッピー55(G.G割)" : "一般料金(シニア60歳~)",
     senior60: ["tjoy", "sunshine"].includes(cinema.chain) ? "一般料金(シニア65歳~)" : "シニア割(60歳~)",
     senior65: "シニア割(65歳~)"
   };
+
   candidates.push({ price: ruleDef.base[profile.age], rule: ageLabels[profile.age] });
 
   // 12月1日「映画の日」(1,000円)
-  if (mNum === 12 && dNum === 1) {
-    candidates.push({ price: 1000, rule: "映画の日(12/1特別料金)" });
-  }
-  // 毎月1日「ファーストデイ」
-  if (dNum === 1 && mNum !== 12) {
-    candidates.push({ price: ruleDef.first, rule: "ファーストデイ(毎月1日)" });
-  }
-  // 毎週水曜「サービスデー」
-  if (dow === "wed") {
-    candidates.push({ price: ruleDef.wed, rule: "水曜サービスデー" });
-  }
-  // 劇場固有の日付デー
+  if (mNum === 12 && dNum === 1) candidates.push({ price: 1000, rule: "映画の日(12/1特別料金)" });
+  if (dNum === 1 && mNum !== 12) candidates.push({ price: ruleDef.first, rule: "ファーストデイ(毎月1日)" });
+  if (dow === "wed") candidates.push({ price: ruleDef.wed, rule: "水曜サービスデー" });
+
   if (dNum === 15 && cinema.chain === "humax") candidates.push({ price: 1300, rule: "HUMAXシネマデー(15日)" });
   if (dNum === 20 && cinema.chain === "aeon") candidates.push({ price: 1200, rule: "イオンお客さま感謝デー(20日)" });
   if (dNum === 25 && cinema.chain === "cinemart") candidates.push({ price: 1300, rule: "シネマートデイ(25日)" });
   if (dow === "mon" && cinema.chain === "aeon") candidates.push({ price: 1200, rule: "ハッピーマンデー(全員対象)" });
 
-  // レイトショー（TOHO都心8館とBunkamuraは対象外）
+  // レイトショー
   if (show.isLate && ruleDef.late !== null) {
     candidates.push({ price: ruleDef.late, rule: "レイトショー(20時以降)" });
-  } else if (!show.isLate && ruleDef.late !== null && profile.age === "general") {
+  } else if (!show.isLate && ruleDef.late !== null && ["general", "u25", "u22"].includes(profile.age)) {
     hints.push(`20時以降のレイトショー回なら ¥${ruleDef.late.toLocaleString()} になります`);
   }
 
   const has = (c) => profile.cards.includes(c);
 
-  // TOHOシネマズ（toho / toho_urban共通）
+  // TOHOシネマズ
   if (cinema.chain === "toho" || cinema.chain === "toho_urban") {
-    if (has("au") && dow === "mon") {
-      candidates.push({ price: profile.age === "high" ? 900 : 1100, rule: "auマンデイ(Pontaパス)" });
-    }
+    if (has("au") && dow === "mon") candidates.push({ price: profile.age === "high" ? 900 : 1100, rule: "auマンデイ(Pontaパス)" });
     if (has("saison") && dow === "thu") {
       const p = profile.age === "high" ? 900 : profile.age === "univ" ? 1100 : 1200;
       candidates.push({ price: p, rule: "セゾンの木曜日" });
     }
-    if (has("toho") && dow === "tue") {
-      candidates.push({ price: 1300, rule: "シネマイレージデイ(火曜)" });
-    }
+    if (has("toho") && dow === "tue") candidates.push({ price: 1300, rule: "シネマイレージデイ(火曜)" });
   }
 
   // 松竹SMT系
@@ -443,24 +443,20 @@ function calculateExactPrice(cinema, show, dateStr, profile) {
 
   // ユナイテッド・シネマ / 恵比寿ガーデンシネマ
   if (cinema.chain === "united" || cinema.chain === "ebisu") {
-    if (has("spice")) {
-      candidates.push(dow === "fri" ? { price: 1100, rule: "CLUB-SPICE金曜会員デー" } : { price: 1500, rule: "CLUB-SPICE常時割" });
-    }
+    if (has("spice")) candidates.push(dow === "fri" ? { price: 1100, rule: "CLUB-SPICE金曜会員デー" } : { price: 1500, rule: "CLUB-SPICE常時割" });
     if (has("au") && cinema.chain === "united") candidates.push({ price: 1400, rule: "auシネマ割(Pontaパス)" });
     if (has("epos") && cinema.chain === "united") candidates.push({ price: 1500, rule: "エポスカード優待" });
   }
 
-  // イオンシネマ（ワタシアタープラス / ミニオンズカード）
+  // イオンシネマ
   if (cinema.chain === "aeon") {
     if (has("aeon_plus") && ["senior55", "senior60", "senior65"].includes(profile.age)) {
       candidates.push({ price: 1100, rule: "ワタシアタープラスG.G割" });
     }
-    if (has("aeon_minions")) {
-      candidates.push({ price: 1000, rule: "イオンカード(ミニオンズ等)優待" });
-    }
+    if (has("aeon_minions")) candidates.push({ price: 1000, rule: "イオンカード(ミニオンズ等)優待" });
   }
 
-  // テアトルシネマグループ（直営・提携館共通）
+  // テアトル系
   if (cinema.chain === "tcg" || cinema.chain === "cinemart") {
     if (has("tcg")) {
       candidates.push((dow === "tue" || dow === "thu") ? { price: 1200, rule: "TCG会員サービスデー(火・木)" } : { price: 1400, rule: "TCGメンバーズ常時割" });
@@ -493,7 +489,8 @@ function calculateExactPrice(cinema, show, dateStr, profile) {
   }
   if (cinema.chain === "cinemacity" && has("cinemacity")) {
     const isWeekend = (dow === "sat" || dow === "sun");
-    candidates.push({ price: isWeekend ? 1400 : 1100, rule: "シネマシティズン会員割" });
+    const label = ["u25", "u22", "univ", "high"].includes(profile.age) ? "シネマシティズン(U-25/学生)" : "シネマシティズン会員割";
+    candidates.push({ price: isWeekend ? 1400 : 1100, rule: label });
   }
   if (cinema.chain === "uplink" && has("uplink")) {
     candidates.push(dow === "wed" ? { price: 1100, rule: "UPLINK会員水曜割" } : { price: 1500, rule: "UPLINK会員常時割" });
@@ -524,7 +521,6 @@ function locateUser() {
   }, () => alert("位置情報の取得が許可されていません"));
 }
 
-// 検索サジェスト候補の生成・表示
 function getMovieStatsForSelectedDate() {
   const counts = {};
   ALL_CINEMAS.forEach(c => {
@@ -734,7 +730,7 @@ function saveWallet() {
   const age = document.querySelector('input[name="age"]:checked').value;
   const cards = Array.from(document.querySelectorAll(".card-cb:checked")).map(cb => cb.value);
   userProfile = { age, cards };
-  localStorage.setItem("cinemap_profile_v5", JSON.stringify(userProfile));
+  localStorage.setItem("cinemap_profile_v6", JSON.stringify(userProfile));
   updateWalletBadge();
   closeWallet();
   closeSheet();
