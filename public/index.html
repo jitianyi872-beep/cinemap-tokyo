@@ -26,31 +26,54 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top); }
-    header { background: var(--panel); padding: 10px 14px; border-bottom: 1px solid #334155; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
+    header { background: var(--panel); padding: 10px 14px; border-bottom: 1px solid #334155; z-index: 1100; display: flex; flex-direction: column; gap: 8px; }
     .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
     .brand span { background: var(--accent); color: #0f172a; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 900; }
     .wallet-btn { background: var(--accent); color: #0f172a; border: none; border-radius: 20px; padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 8px rgba(56,189,248,0.3); white-space: nowrap; }
 
-    /* 作品検索バー */
-    .search-row { display: flex; gap: 6px; align-items: center; }
-    .search-box {
-      flex: 1; position: relative; display: flex; align-items: center;
-    }
+    /* 検索ボックス＋サジェスト候補 */
+    .search-wrap { position: relative; width: 100%; }
     .search-input {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid #475569;
-      border-radius: 8px; padding: 7px 30px 7px 10px; font-size: 13px; outline: none;
+      border-radius: 10px; padding: 8px 34px 8px 12px; font-size: 13px; outline: none;
     }
     .search-input:focus { border-color: var(--accent); }
     .clear-search {
-      position: absolute; right: 8px; background: none; border: none; color: var(--muted);
-      font-size: 14px; cursor: pointer; display: none;
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: #334155; border: none; color: var(--text); width: 20px; height: 20px;
+      border-radius: 50%; font-size: 11px; cursor: pointer; display: none;
     }
+    .suggest-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: #1e293b; border: 1px solid #475569; border-radius: 10px;
+      max-height: 240px; overflow-y: auto; z-index: 2500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.75); display: none;
+    }
+    .suggest-dropdown.open { display: block; }
+    .suggest-item {
+      padding: 10px 12px; border-bottom: 1px solid #334155; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:active, .suggest-item:hover { background: #334155; }
+    .suggest-badge { font-size: 10px; background: #0f172a; color: var(--accent); padding: 2px 6px; border-radius: 6px; flex-shrink: 0; margin-left: 8px; }
 
-    .filter-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-    .filter-row::-webkit-scrollbar { display: none; }
-    select, .chip { background: var(--panel-light); color: var(--text); border: 1px solid #475569; border-radius: 8px; padding: 6px 10px; font-size: 12px; white-space: nowrap; cursor: pointer; }
-    select { max-width: 155px; text-overflow: ellipsis; }
+    /* 7日間日付タブ＆条件チップ */
+    .date-row, .filter-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .date-row::-webkit-scrollbar, .filter-row::-webkit-scrollbar { display: none; }
+    .date-chip {
+      background: var(--bg); color: var(--muted); border: 1px solid #334155;
+      border-radius: 8px; padding: 5px 10px; font-size: 11px; white-space: nowrap; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; line-height: 1.25;
+    }
+    .date-chip.active { background: #0284c7; color: #fff; border-color: var(--accent); font-weight: 800; }
+    .date-tag { font-size: 9px; color: #fcd34d; font-weight: 700; }
+
+    .chip {
+      background: var(--panel-light); color: var(--text); border: 1px solid #475569;
+      border-radius: 8px; padding: 5px 10px; font-size: 11px; white-space: nowrap; cursor: pointer;
+    }
     .chip.active { background: #0284c7; border-color: var(--accent); font-weight: 700; }
 
     .map-wrap { position: relative; flex: 1; width: 100%; }
@@ -122,31 +145,20 @@
     <div class="brand">🎬 CineMap <span id="theater-count-badge">首都圏全館</span></div>
     <button class="wallet-btn" onclick="openWallet()">🎟️ 割引手札 (<span id="wallet-count">0</span>)</button>
   </div>
-  <div class="search-row">
-    <div class="search-box">
-      <input type="text" id="movie-search" class="search-input" placeholder="🔍 作品名で検索（例：ガンダム、国宝...）" oninput="onSearchInput()" />
-      <button class="clear-search" id="clear-search-btn" onclick="clearSearch()">✕</button>
-    </div>
-    <select id="movie-select" onchange="onSelectMovie()">
-      <option value="ALL">作品一覧</option>
-    </select>
+
+  <!-- 候補サジェスト付き作品検索バー -->
+  <div class="search-wrap" id="search-wrap">
+    <input type="text" id="movie-search" class="search-input" placeholder="🔍 作品名を入力して候補から選択（全作品表示中は空欄）" onfocus="openSuggest()" oninput="onSearchInput()" autocomplete="off" />
+    <button class="clear-search" id="clear-search-btn" onclick="clearSearch()">✕</button>
+    <div class="suggest-dropdown" id="suggest-dropdown"></div>
   </div>
+
+  <!-- 1週間分の日付選択バー -->
+  <div class="date-row" id="date-row"></div>
+
+  <!-- 時間帯・価格フィルター -->
   <div class="filter-row">
     <div class="chip active" id="chip-upcoming" onclick="toggleChip('upcoming')">⏰ 今から間に合う回</div>
-    <select id="day-select" onchange="renderAll()">
-      <option value="mon">月曜</option>
-      <option value="tue">火曜</option>
-      <option value="wed">水曜（サービスデー）</option>
-      <option value="thu">木曜</option>
-      <option value="fri">金曜</option>
-      <option value="sat">土曜</option>
-      <option value="sun">日曜</option>
-      <option value="first">毎月1日（ファースト）</option>
-      <option value="day15">毎月15日（HUMAX）</option>
-      <option value="day19">毎月19日（109会員）</option>
-      <option value="day20">毎月20日（イオン）</option>
-      <option value="day25">毎月25日（シネマート）</option>
-    </select>
     <div class="chip" id="chip-late" onclick="toggleChip('late')">🌙 20時以降</div>
     <div class="chip" id="chip-under1500" onclick="toggleChip('under1500')">💴 ¥1,500以下</div>
   </div>
@@ -164,7 +176,7 @@
     <div style="width:100%;">
       <div class="rank-handle-bar"></div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:13px; font-weight:800;" id="rank-summary">🏆 今観られる最安TOP5を計算中...</span>
+        <span style="font-size:13px; font-weight:800;" id="rank-summary">🏆 最安TOP5を計算中...</span>
         <span style="font-size:11px; color:var(--accent); font-weight:700;" id="rank-toggle-label">▲ 一覧を開く</span>
       </div>
     </div>
@@ -194,15 +206,17 @@
       <div class="sheet-title">🎟️ あなたの属性・割引手札</div>
       <button class="close-btn" onclick="closeWallet()">✕</button>
     </div>
-    <p style="font-size:12px; color:var(--muted);">選択内容はスマホに自動保存され、全館の料金計算に即時反映されます。</p>
+    <p style="font-size:12px; color:var(--muted);">2026年最新のチェーン別年齢条件・改定料金に厳密対応しています。</p>
 
     <div class="modal-section">
-      <h4>1. 年齢・学生区分</h4>
+      <h4>1. 年齢・学生区分（シニア対象年齢の差に厳密対応）</h4>
       <div class="check-grid">
         <label class="check-item"><input type="radio" name="age" value="general" checked> 一般（大人）</label>
         <label class="check-item"><input type="radio" name="age" value="univ"> 大学生・専門学生</label>
         <label class="check-item"><input type="radio" name="age" value="high"> 高校生以下</label>
-        <label class="check-item"><input type="radio" name="age" value="senior"> シニア（60歳以上）</label>
+        <label class="check-item"><input type="radio" name="age" value="senior55"> 55〜59歳 (イオンG.G対象)</label>
+        <label class="check-item"><input type="radio" name="age" value="senior60"> 60〜64歳 (TOHO/109等対象)</label>
+        <label class="check-item"><input type="radio" name="age" value="senior65"> 65歳以上 (全館シニア対象)</label>
       </div>
     </div>
 
@@ -215,6 +229,7 @@
         <label class="check-item"><input type="checkbox" value="sunshine" class="card-cb"> シネマサンシャイン会員</label>
         <label class="check-item"><input type="checkbox" value="109" class="card-cb"> 109シネマポイント</label>
         <label class="check-item"><input type="checkbox" value="spice" class="card-cb"> CLUB-SPICE (ユナイテッド)</label>
+        <label class="check-item"><input type="checkbox" value="aeon_plus" class="card-cb"> ワタシアタープラス (イオン)</label>
         <label class="check-item"><input type="checkbox" value="tcg" class="card-cb"> TCGメンバーズカード</label>
         <label class="check-item"><input type="checkbox" value="musashino" class="card-cb"> 武蔵野館会員</label>
         <label class="check-item"><input type="checkbox" value="euro" class="card-cb"> ユーロスペース会員</label>
@@ -229,7 +244,7 @@
     <div class="modal-section">
       <h4>3. クレジットカード・キャリア優待</h4>
       <div class="check-grid">
-        <label class="check-item"><input type="checkbox" value="au" class="card-cb"> auスマートパス/Pontaパス</label>
+        <label class="check-item"><input type="checkbox" value="au" class="card-cb"> Pontaパス (auマンデイ/シネマ割)</label>
         <label class="check-item"><input type="checkbox" value="saison" class="card-cb"> セゾンカード (木曜割)</label>
         <label class="check-item"><input type="checkbox" value="epos" class="card-cb"> エポスカード</label>
         <label class="check-item"><input type="checkbox" value="aeon_minions" class="card-cb"> イオンカード(ミニオンズ等)</label>
@@ -246,47 +261,86 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-// チェーン別の料金ルール定義（全館共通マッピング用）
+// 2026年最新改定準拠・チェーン別料金マスター
 const CHAIN_RULES = {
-  toho:       { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / auマンデイ ¥1,100 / セゾン木曜 ¥1,200 / シネマイレージ火曜 ¥1,300" },
-  smt:        { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / SMT会員火曜 ¥1,300 / エポス割 ¥1,400" },
-  tjoy:       { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / 無料KINEZO会員火・木 ¥1,400 / エポス割 ¥1,400" },
-  sunshine:   { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / リワード会員木曜 ¥1,200・常時 ¥1,700" },
-  "109":      { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / ポイント会員火曜・19日 ¥1,300" },
-  "109_prem": { base: { general: 4500, univ: 4500, high: 4500, senior: 4500 }, late: null, note: "【特殊料金】全席プレミアムシート（飲食付）のため一般割引対象外" },
-  united:     { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / CLUB-SPICE金曜 ¥1,300・常時 ¥1,500" },
-  aeon:       { base: { general: 1800, univ: 1500, high: 1000, senior: 1100 }, late: 1300, note: "基本 ¥1,800 / ハッピーマンデー ¥1,100 / 水曜・20日 ¥1,100 / レイト ¥1,300" },
-  tcg:        { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / TCG会員カードで火・木 ¥1,200、常時 ¥1,400" },
-  musashino:  { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / 武蔵野館会員火曜 ¥1,200・常時 ¥1,500" },
-  cinemart:   { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・毎月1日・25日 ¥1,300 / TCGカード提示割 ¥1,500" },
-  ks:         { base: { general: 1900, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "一般基本料金 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,500" },
-  euro:       { base: { general: 2000, univ: 1400, high: 800, senior: 1300 }, late: 1500, note: "大学生 ¥1,400・高校生 ¥800 / 水曜・1日 ¥1,300 / 会員常時 ¥1,300" },
-  bunkamura:  { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: null, note: "レイトなし / 水曜・1日 ¥1,300 / 無料MY Bunkamura会員火曜 ¥1,400" },
-  parco:      { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / PARCOカード優待常時 ¥1,500" },
-  imgforum:   { base: { general: 1900, univ: 1400, high: 1000, senior: 1300 }, late: 1400, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,200 / レイト ¥1,400 / 会員常時 ¥1,200" },
-  ebisu:      { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / CLUB-SPICE会員金曜 ¥1,300・常時 ¥1,500" },
-  humax:      { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・毎月1日・15日 ¥1,300 / セゾン木曜 ¥1,200 / エポス割 ¥1,400" },
-  bungeiza:   { base: { general: 1600, univ: 1400, high: 1100, senior: 1200 }, late: 1200, note: "【名画座・2本立て基本 ¥1,600】水曜・1日 ¥1,200 / レイト単館 ¥1,200 / 友の会 ¥1,250" },
-  cinemacity: { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / シネマシティズン会員平日 ¥1,100・土日祝 ¥1,400" },
-  uplink:     { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / UPLINK会員水曜 ¥1,100・常時 ¥1,500" },
-  citta:      { base: { general: 2000, univ: 1500, high: 1000, senior: 1300 }, late: 1500, note: "水曜・1日 ¥1,300 / チネクラブ会員(無料)火・木 ¥1,300" },
-  odeza:      { base: { general: 1900, univ: 1500, high: 1000, senior: 1200 }, late: 1400, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
-  indie:      { base: { general: 1900, univ: 1500, high: 1000, senior: 1200 }, late: 1400, note: "ミニシアター標準体系（水曜・1日 ¥1,200〜1,300 / レイト ¥1,400〜1,500 ※詳細は公式確認）" }
+  toho_urban: { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: null, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / 都心8館のためレイト割引なし / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
+  toho:       { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1600, wed: 1400, first: 1400, note: "【2026改定】水曜・1日 ¥1,400 / レイト ¥1,600 / auマンデイ ¥1,100 / セゾン木曜 ¥1,200" },
+  smt:        { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1400, senior65: 1400 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / SMT会員火曜 ¥1,300 / シニア(60歳~) ¥1,400 / エポス割 ¥1,400" },
+  tjoy:       { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 無料KINEZO会員火・木 ¥1,400 / シニアは65歳以上 ¥1,300" },
+  sunshine:   { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 2000, senior65: 1500 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / リワード会員木曜 ¥1,200 / シニアは65歳以上 ¥1,500" },
+  "109":      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / シネマポイント会員火曜・19日 ¥1,300 / シニア(60歳~) ¥1,300" },
+  "109_prem": { base: { general: 4500, univ: 4500, high: 4500, senior55: 4500, senior60: 4500, senior65: 4500 }, late: null, wed: 4500, first: 4500, note: "【特殊料金】全席プレミアムシート（飲食付）のため一般割引・映画の日対象外" },
+  united:     { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE金曜 ¥1,100〜1,300・常時 ¥1,500 / Pontaパス割 ¥1,400" },
+  aeon:       { base: { general: 1800, univ: 1500, high: 1000, senior55: 1300, senior60: 1300, senior65: 1300 }, late: 1300, wed: 1200, first: 1200, note: "基本 ¥1,800 / ハッピーマンデー・水曜・1日・20日 ¥1,200 / 55歳以上(G.G) ¥1,300(会員¥1,100)" },
+  tcg:        { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / TCGメンバーズカード提示で火・木 ¥1,200、常時 ¥1,400" },
+  cinemart:   { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・25日 ¥1,300 / TCGカード提示で火・木 ¥1,200、常時 ¥1,400" },
+  musashino:  { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / 武蔵野館会員火曜 ¥1,200・常時 ¥1,500" },
+  ks:         { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,500" },
+  euro:       { base: { general: 2000, univ: 1400, high: 800, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "大学生 ¥1,400・高校生 ¥800 / 水曜・1日 ¥1,300 / 会員常時 ¥1,300" },
+  bunkamura:  { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: null, wed: 1300, first: 1300, note: "レイトなし / 水曜・1日 ¥1,300 / 無料MY Bunkamura会員火曜 ¥1,400" },
+  parco:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / PARCOカード優待常時 ¥1,500" },
+  imgforum:   { base: { general: 1900, univ: 1400, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1200, first: 1200, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,200 / レイト ¥1,400 / 会員常時 ¥1,200" },
+  ebisu:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / CLUB-SPICE会員金曜 ¥1,300・常時 ¥1,500" },
+  humax:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日・15日 ¥1,300 / セゾン木曜 ¥1,200 / エポス割 ¥1,400" },
+  bungeiza:   { base: { general: 1600, univ: 1400, high: 1100, senior55: 1600, senior60: 1200, senior65: 1200 }, late: 1200, wed: 1200, first: 1200, note: "【名画座・2本立て基本 ¥1,600】水曜・1日 ¥1,200 / レイト単館 ¥1,200 / 友の会 ¥1,250" },
+  cinemacity: { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / シネマシティズン会員平日 ¥1,100・土日祝 ¥1,400" },
+  uplink:     { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / UPLINK会員水曜 ¥1,100・常時 ¥1,500" },
+  citta:      { base: { general: 2000, univ: 1500, high: 1000, senior55: 2000, senior60: 1300, senior65: 1300 }, late: 1500, wed: 1300, first: 1300, note: "水曜・1日 ¥1,300 / チネクラブ会員(無料)火・木 ¥1,300" },
+  odeza:      { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1200, senior65: 1200 }, late: 1400, wed: 1300, first: 1300, note: "一般基本 ¥1,900 / 水曜・1日 ¥1,300 / レイト ¥1,400" },
+  indie:      { base: { general: 1900, univ: 1500, high: 1000, senior55: 1900, senior60: 1300, senior65: 1300 }, late: 1400, wed: 1300, first: 1300, note: "独立系ミニシアター（水曜・1日 ¥1,300 / レイト ¥1,400 ※特別興行は公式確認）" }
 };
 
 let ALL_CINEMAS = [];
-let userProfile = JSON.parse(localStorage.getItem("cinemap_profile") || '{"age":"general","cards":[]}');
+let AVAILABLE_DATES = [];
+let selectedDateStr = "";
+let userProfile = JSON.parse(localStorage.getItem("cinemap_profile_v5") || '{"age":"general","cards":[]}');
 let filters = { upcoming: true, late: false, under1500: false };
 
-function detectTodayKey() {
+function getTodayStrJST() {
   const now = new Date();
-  const d = now.getDate();
-  if (d === 1) return "first";
-  if (d === 15) return "day15";
-  if (d === 19) return "day19";
-  if (d === 20) return "day20";
-  if (d === 25) return "day25";
-  return ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][now.getDay()];
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getDateMeta(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][dt.getDay()];
+  const dowJa = ["日", "月", "火", "水", "木", "金", "土"][dt.getDay()];
+  let tag = "";
+  if (m === 12 && d === 1) tag = "映画の日";
+  else if (d === 1) tag = "1日割";
+  else if (dow === "wed") tag = "水曜割";
+  else if (dow === "mon") tag = "月曜割";
+  else if (d === 20) tag = "20日割";
+  return { dateStr, label: `${m}/${d}(${dowJa})`, dow, dayNum: d, monthNum: m, tag };
+}
+
+function buildDateTabs() {
+  const todayStr = getTodayStrJST();
+  const row = document.getElementById("date-row");
+  row.innerHTML = AVAILABLE_DATES.map((dStr, idx) => {
+    const meta = getDateMeta(dStr);
+    const isToday = (dStr === todayStr) || (idx === 0 && !AVAILABLE_DATES.includes(todayStr));
+    const activeClass = dStr === selectedDateStr ? "active" : "";
+    return `
+      <div class="date-chip ${activeClass}" onclick="selectDate('${dStr}')">
+        <span>${isToday ? "今日 " + meta.label : meta.label}</span>
+        ${meta.tag ? `<span class="date-tag">${meta.tag}</span>` : ""}
+      </div>`;
+  }).join("");
+}
+
+function selectDate(dStr) {
+  selectedDateStr = dStr;
+  const isToday = (dStr === getTodayStrJST());
+  // 今日以外を選んだときは「今から間に合う回」を自動解除して全時間帯を表示
+  filters.upcoming = isToday;
+  document.getElementById("chip-upcoming").classList.toggle("active", filters.upcoming);
+  buildDateTabs();
+  renderAll();
 }
 
 function getCurrentMinutes() {
@@ -299,28 +353,47 @@ function timeToMinutes(tStr) {
   return h * 60 + m;
 }
 
-function calculateExactPrice(cinema, show, day, profile) {
+// 2026年最新改定準拠・厳密料金計算エンジン
+function calculateExactPrice(cinema, show, dateStr, profile) {
   const ruleDef = CHAIN_RULES[cinema.chain] || CHAIN_RULES.indie;
   if (cinema.chain === "109_prem") return { price: 4500, rule: "プレミアム均一料金（割引対象外）", hints: [] };
 
+  const meta = getDateMeta(dateStr);
+  const dow = meta.dow;
+  const dNum = meta.dayNum;
+  const mNum = meta.monthNum;
+
   let candidates = [];
   let hints = [];
-  const ageLabels = { general: "一般料金", univ: "大学生・専門割", high: "高校生以下割", senior: "シニア割(60歳~)" };
+  const ageLabels = {
+    general: "一般料金",
+    univ: "大学生・専門割",
+    high: "高校生以下割",
+    senior55: cinema.chain === "aeon" ? "ハッピー55(G.G割)" : "一般料金(シニア60歳~)",
+    senior60: ["tjoy", "sunshine"].includes(cinema.chain) ? "一般料金(シニア65歳~)" : "シニア割(60歳~)",
+    senior65: "シニア割(65歳~)"
+  };
   candidates.push({ price: ruleDef.base[profile.age], rule: ageLabels[profile.age] });
 
-  if (day === "wed") {
-    const p = (cinema.chain === "aeon") ? 1100 : (["imgforum", "bungeiza", "indie"].includes(cinema.chain)) ? 1200 : 1300;
-    candidates.push({ price: p, rule: "水曜サービスデー" });
+  // 12月1日「映画の日」(1,000円)
+  if (mNum === 12 && dNum === 1) {
+    candidates.push({ price: 1000, rule: "映画の日(12/1特別料金)" });
   }
-  if (day === "first") {
-    const p = (cinema.chain === "aeon") ? 1100 : (["imgforum", "bungeiza", "indie"].includes(cinema.chain)) ? 1200 : 1300;
-    candidates.push({ price: p, rule: "ファーストデイ(毎月1日)" });
+  // 毎月1日「ファーストデイ」
+  if (dNum === 1 && mNum !== 12) {
+    candidates.push({ price: ruleDef.first, rule: "ファーストデイ(毎月1日)" });
   }
-  if (day === "day15" && cinema.chain === "humax") candidates.push({ price: 1300, rule: "HUMAXシネマデー(15日)" });
-  if (day === "day20" && cinema.chain === "aeon") candidates.push({ price: 1100, rule: "イオン感謝デー(20日)" });
-  if (day === "day25" && cinema.chain === "cinemart") candidates.push({ price: 1300, rule: "シネマートデイ(25日)" });
-  if (day === "mon" && cinema.chain === "aeon") candidates.push({ price: 1100, rule: "ハッピーマンデー" });
+  // 毎週水曜「サービスデー」
+  if (dow === "wed") {
+    candidates.push({ price: ruleDef.wed, rule: "水曜サービスデー" });
+  }
+  // 劇場固有の日付デー
+  if (dNum === 15 && cinema.chain === "humax") candidates.push({ price: 1300, rule: "HUMAXシネマデー(15日)" });
+  if (dNum === 20 && cinema.chain === "aeon") candidates.push({ price: 1200, rule: "イオンお客さま感謝デー(20日)" });
+  if (dNum === 25 && cinema.chain === "cinemart") candidates.push({ price: 1300, rule: "シネマートデイ(25日)" });
+  if (dow === "mon" && cinema.chain === "aeon") candidates.push({ price: 1200, rule: "ハッピーマンデー(全員対象)" });
 
+  // レイトショー（TOHO都心8館とBunkamuraは対象外）
   if (show.isLate && ruleDef.late !== null) {
     candidates.push({ price: ruleDef.late, rule: "レイトショー(20時以降)" });
   } else if (!show.isLate && ruleDef.late !== null && profile.age === "general") {
@@ -328,65 +401,102 @@ function calculateExactPrice(cinema, show, day, profile) {
   }
 
   const has = (c) => profile.cards.includes(c);
-  if (cinema.chain === "toho") {
-    if (has("au") && day === "mon") candidates.push({ price: 1100, rule: "auマンデイ" });
-    if (has("saison") && day === "thu") candidates.push({ price: 1200, rule: "セゾンの木曜日" });
-    if (has("toho") && day === "tue") candidates.push({ price: 1300, rule: "シネマイレージデイ(火曜)" });
+
+  // TOHOシネマズ（toho / toho_urban共通）
+  if (cinema.chain === "toho" || cinema.chain === "toho_urban") {
+    if (has("au") && dow === "mon") {
+      candidates.push({ price: profile.age === "high" ? 900 : 1100, rule: "auマンデイ(Pontaパス)" });
+    }
+    if (has("saison") && dow === "thu") {
+      const p = profile.age === "high" ? 900 : profile.age === "univ" ? 1100 : 1200;
+      candidates.push({ price: p, rule: "セゾンの木曜日" });
+    }
+    if (has("toho") && dow === "tue") {
+      candidates.push({ price: 1300, rule: "シネマイレージデイ(火曜)" });
+    }
   }
+
+  // 松竹SMT系
   if (cinema.chain === "smt") {
-    if (has("smt") && day === "tue") candidates.push({ price: 1300, rule: "SMT Membersデイ(火曜)" });
+    if (has("smt") && dow === "tue") candidates.push({ price: 1300, rule: "SMT Membersデイ(火曜)" });
     if (has("epos")) candidates.push({ price: 1400, rule: "エポスカード優待" });
   }
+
+  // ティ・ジョイ系
   if (cinema.chain === "tjoy") {
-    if (day === "tue" || day === "thu") {
+    if (dow === "tue" || dow === "thu") {
       if (has("kinezo")) candidates.push({ price: 1400, rule: "KINEZO会員割引(火・木)" });
       else hints.push("無料のKINEZO会員登録で火・木は ¥1,400 になります");
     }
     if (has("epos")) candidates.push({ price: 1400, rule: "エポスカード優待" });
   }
+
+  // シネマサンシャイン系
   if (cinema.chain === "sunshine" && has("sunshine")) {
-    candidates.push(day === "thu" ? { price: 1200, rule: "リワード会員木曜割" } : { price: 1700, rule: "リワード会員常時割" });
+    candidates.push(dow === "thu" ? { price: 1200, rule: "リワード会員木曜割" } : { price: 1700, rule: "リワード会員常時割" });
   }
-  if (cinema.chain === "109" && has("109") && (day === "tue" || day === "day19")) {
+
+  // 109シネマズ系
+  if (cinema.chain === "109" && has("109") && (dow === "tue" || dNum === 19)) {
     candidates.push({ price: 1300, rule: "シネマポイント会員デー" });
   }
+
+  // ユナイテッド・シネマ / 恵比寿ガーデンシネマ
   if (cinema.chain === "united" || cinema.chain === "ebisu") {
-    if (has("spice")) candidates.push(day === "fri" ? { price: 1300, rule: "CLUB-SPICE金曜割" } : { price: 1500, rule: "CLUB-SPICE常時割" });
-    if (has("epos") && cinema.chain === "united") candidates.push({ price: 1400, rule: "エポスカード優待" });
+    if (has("spice")) {
+      candidates.push(dow === "fri" ? { price: 1100, rule: "CLUB-SPICE金曜会員デー" } : { price: 1500, rule: "CLUB-SPICE常時割" });
+    }
+    if (has("au") && cinema.chain === "united") candidates.push({ price: 1400, rule: "auシネマ割(Pontaパス)" });
+    if (has("epos") && cinema.chain === "united") candidates.push({ price: 1500, rule: "エポスカード優待" });
   }
-  if (cinema.chain === "tcg") {
-    if (has("tcg")) candidates.push((day === "tue" || day === "thu") ? { price: 1200, rule: "TCG会員(火・木)" } : { price: 1400, rule: "TCGメンバーズ常時割" });
-    else if (day === "tue" || day === "thu") hints.push("TCGメンバーズカード提示で火・木は ¥1,200 になります");
+
+  // イオンシネマ（ワタシアタープラス / ミニオンズカード）
+  if (cinema.chain === "aeon") {
+    if (has("aeon_plus") && ["senior55", "senior60", "senior65"].includes(profile.age)) {
+      candidates.push({ price: 1100, rule: "ワタシアタープラスG.G割" });
+    }
+    if (has("aeon_minions")) {
+      candidates.push({ price: 1000, rule: "イオンカード(ミニオンズ等)優待" });
+    }
   }
-  if (cinema.chain === "cinemart" && has("tcg")) candidates.push({ price: 1500, rule: "TCGカード提示割" });
+
+  // テアトルシネマグループ（直営・提携館共通）
+  if (cinema.chain === "tcg" || cinema.chain === "cinemart") {
+    if (has("tcg")) {
+      candidates.push((dow === "tue" || dow === "thu") ? { price: 1200, rule: "TCG会員サービスデー(火・木)" } : { price: 1400, rule: "TCGメンバーズ常時割" });
+    } else if (dow === "tue" || dow === "thu") {
+      hints.push("TCGメンバーズカード提示で火・木は ¥1,200 になります");
+    }
+  }
+
+  // 新宿武蔵野館
   if (cinema.chain === "musashino" && has("musashino")) {
-    candidates.push(day === "tue" ? { price: 1200, rule: "武蔵野館会員火曜割" } : { price: 1500, rule: "武蔵野館会員常時割" });
+    candidates.push(dow === "tue" ? { price: 1200, rule: "武蔵野館会員火曜割" } : { price: 1500, rule: "武蔵野館会員常時割" });
   }
+
+  // その他ミニシアター
   if (cinema.chain === "euro" && has("euro")) candidates.push({ price: 1300, rule: "ユーロスペース会員割" });
   if (cinema.chain === "bunkamura") {
-    if (has("bunkamura")) candidates.push(day === "tue" ? { price: 1400, rule: "MY Bunkamura火曜割" } : { price: 1700, rule: "MY Bunkamura割" });
+    if (has("bunkamura")) candidates.push(dow === "tue" ? { price: 1400, rule: "MY Bunkamura火曜割" } : { price: 1700, rule: "MY Bunkamura割" });
     else hints.push("無料のMY Bunkamura登録でオンライン ¥1,700（火曜 ¥1,400）");
   }
   if (cinema.chain === "parco" && has("parco")) candidates.push({ price: 1500, rule: "PARCOカード優待" });
   if (cinema.chain === "imgforum" && has("imgforum")) {
-    candidates.push((day === "wed" || day === "first") ? { price: 1100, rule: "会員サービスデー割" } : { price: 1200, rule: "イメージフォーラム会員割" });
+    candidates.push((dow === "wed" || dNum === 1) ? { price: 1100, rule: "会員サービスデー割" } : { price: 1200, rule: "イメージフォーラム会員割" });
   }
   if (cinema.chain === "humax") {
-    if (has("saison") && day === "thu") candidates.push({ price: 1200, rule: "セゾンの木曜日" });
+    if (has("saison") && dow === "thu") candidates.push({ price: 1200, rule: "セゾンの木曜日" });
     if (has("epos")) candidates.push({ price: 1400, rule: "エポスカード優待" });
   }
   if (cinema.chain === "bungeiza" && has("bungeiza")) {
-    candidates.push((day === "wed" || day === "first") ? { price: 1100, rule: "友の会サービスデー割" } : { price: 1250, rule: "新文芸坐友の会割" });
-  }
-  if (cinema.chain === "aeon" && has("aeon_minions")) {
-    candidates.push({ price: 1000, rule: "イオンカード(ミニオンズ等)優待" });
+    candidates.push((dow === "wed" || dNum === 1) ? { price: 1100, rule: "友の会サービスデー割" } : { price: 1250, rule: "新文芸坐友の会割" });
   }
   if (cinema.chain === "cinemacity" && has("cinemacity")) {
-    const isWeekend = (day === "sat" || day === "sun");
+    const isWeekend = (dow === "sat" || dow === "sun");
     candidates.push({ price: isWeekend ? 1400 : 1100, rule: "シネマシティズン会員割" });
   }
   if (cinema.chain === "uplink" && has("uplink")) {
-    candidates.push(day === "wed" ? { price: 1100, rule: "UPLINK会員水曜割" } : { price: 1500, rule: "UPLINK会員常時割" });
+    candidates.push(dow === "wed" ? { price: 1100, rule: "UPLINK会員水曜割" } : { price: 1500, rule: "UPLINK会員常時割" });
   }
 
   candidates.sort((a, b) => a.price - b.price);
@@ -414,58 +524,95 @@ function locateUser() {
   }, () => alert("位置情報の取得が許可されていません"));
 }
 
-function populateMovieDropdown() {
-  const titles = new Set();
-  ALL_CINEMAS.forEach(c => c.shows.forEach(s => titles.add(s.title)));
-  const sel = document.getElementById("movie-select");
-  sel.innerHTML = `<option value="ALL">全作品 (${titles.size}本)</option>` +
-    Array.from(titles).sort().map(t => `<option value="${t}">${t}</option>`).join("");
+// 検索サジェスト候補の生成・表示
+function getMovieStatsForSelectedDate() {
+  const counts = {};
+  ALL_CINEMAS.forEach(c => {
+    const shows = (c.dates && c.dates[selectedDateStr]) || [];
+    const seenInTheater = new Set();
+    shows.forEach(s => {
+      if (!seenInTheater.has(s.title)) {
+        seenInTheater.add(s.title);
+        counts[s.title] = (counts[s.title] || 0) + 1;
+      }
+    });
+  });
+  return Object.entries(counts)
+    .map(([title, theaterCount]) => ({ title, theaterCount }))
+    .sort((a, b) => b.theaterCount - a.theaterCount || a.title.localeCompare(b.title));
+}
+
+function openSuggest() {
+  renderSuggestList();
+  document.getElementById("suggest-dropdown").classList.add("open");
+}
+
+function renderSuggestList() {
+  const q = document.getElementById("movie-search").value.trim().toLowerCase();
+  const stats = getMovieStatsForSelectedDate();
+  const filtered = q ? stats.filter(item => item.title.toLowerCase().includes(q)) : stats.slice(0, 30);
+
+  const drop = document.getElementById("suggest-dropdown");
+  if (filtered.length === 0) {
+    drop.innerHTML = `<div class="suggest-item" style="color:var(--muted);">該当する上映作品が見つかりません</div>`;
+    return;
+  }
+
+  drop.innerHTML = (q ? `<div class="suggest-item" onclick="clearSearch()"><span>🎬 すべての作品を表示</span><span class="suggest-badge">${stats.length}作品</span></div>` : "") +
+    filtered.slice(0, 25).map(item => `
+      <div class="suggest-item" onclick="selectSuggestMovie('${item.title.replace(/'/g, "\\'")}')">
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.title}</span>
+        <span class="suggest-badge">${item.theaterCount}館で上映</span>
+      </div>
+    `).join("");
+}
+
+function selectSuggestMovie(title) {
+  document.getElementById("movie-search").value = title;
+  document.getElementById("clear-search-btn").style.display = "block";
+  document.getElementById("suggest-dropdown").classList.remove("open");
+  renderAll();
 }
 
 function onSearchInput() {
   const val = document.getElementById("movie-search").value;
   document.getElementById("clear-search-btn").style.display = val ? "block" : "none";
-  if (val) document.getElementById("movie-select").value = "ALL";
+  openSuggest();
   renderAll();
 }
 
 function clearSearch() {
   document.getElementById("movie-search").value = "";
   document.getElementById("clear-search-btn").style.display = "none";
+  document.getElementById("suggest-dropdown").classList.remove("open");
   renderAll();
 }
 
-function onSelectMovie() {
-  const val = document.getElementById("movie-select").value;
-  if (val !== "ALL") {
-    document.getElementById("movie-search").value = val;
-    document.getElementById("clear-search-btn").style.display = "block";
-  } else {
-    clearSearch();
+document.addEventListener("click", (e) => {
+  if (!document.getElementById("search-wrap").contains(e.target)) {
+    document.getElementById("suggest-dropdown").classList.remove("open");
   }
-  renderAll();
-}
+});
 
 function renderAll() {
   markersLayer.clearLayers();
   const searchQuery = document.getElementById("movie-search").value.trim().toLowerCase();
-  const selectVal = document.getElementById("movie-select").value;
-  const day = document.getElementById("day-select").value;
   const nowMin = getCurrentMinutes();
+  const isToday = (selectedDateStr === getTodayStrJST());
 
   let activeResults = [];
 
   ALL_CINEMAS.forEach(cinema => {
-    const validShows = cinema.shows.filter(s => {
+    const dayShows = (cinema.dates && cinema.dates[selectedDateStr]) || [];
+    const validShows = dayShows.filter(s => {
       if (searchQuery && !s.title.toLowerCase().includes(searchQuery)) return false;
-      if (!searchQuery && selectVal !== "ALL" && s.title !== selectVal) return false;
       if (filters.late && !s.isLate) return false;
-      if (filters.upcoming && timeToMinutes(s.start) < nowMin) return false;
+      if (filters.upcoming && isToday && timeToMinutes(s.start) < nowMin) return false;
       return true;
     });
     if (validShows.length === 0) return;
 
-    const evaluatedShows = validShows.map(s => ({ ...s, calc: calculateExactPrice(cinema, s, day, userProfile) }));
+    const evaluatedShows = validShows.map(s => ({ ...s, calc: calculateExactPrice(cinema, s, selectedDateStr, userProfile) }));
     evaluatedShows.sort((a, b) => a.calc.price - b.calc.price || a.start.localeCompare(b.start));
     const bestShow = evaluatedShows[0];
     const minPrice = bestShow.calc.price;
@@ -498,7 +645,7 @@ function renderRanking(results) {
 
   if (results.length === 0) {
     rankSummaryEl.textContent = "🏆 条件に合う上映回がありません";
-    rankListEl.innerHTML = `<div style="font-size:12px; color:var(--muted); text-align:center; padding:12px;">検索キーワードを変えるか「⏰ 今から間に合う回」をOFFにしてみてください。</div>`;
+    rankListEl.innerHTML = `<div style="font-size:12px; color:var(--muted); text-align:center; padding:12px;">検索条件を変えるか「⏰ 今から間に合う回」をOFFにしてみてください。</div>`;
     return;
   }
 
@@ -547,7 +694,7 @@ function toggleRankDrawer() {
 function openSheet(cinema, evaluatedShows) {
   const ruleDef = CHAIN_RULES[cinema.chain] || CHAIN_RULES.indie;
   document.getElementById("sheet-title").textContent = cinema.name;
-  document.getElementById("sheet-sub").textContent = cinema.addr || "首都圏エリア";
+  document.getElementById("sheet-sub").textContent = `${selectedDateStr} / ${cinema.addr || "首都圏エリア"}`;
   document.getElementById("sheet-note").textContent = ruleDef.note;
   document.getElementById("sheet-url").href = cinema.url;
 
@@ -587,7 +734,7 @@ function saveWallet() {
   const age = document.querySelector('input[name="age"]:checked').value;
   const cards = Array.from(document.querySelectorAll(".card-cb:checked")).map(cb => cb.value);
   userProfile = { age, cards };
-  localStorage.setItem("cinemap_profile", JSON.stringify(userProfile));
+  localStorage.setItem("cinemap_profile_v5", JSON.stringify(userProfile));
   updateWalletBadge();
   closeWallet();
   closeSheet();
@@ -605,21 +752,24 @@ function toggleChip(key) {
 }
 
 async function init() {
-  document.getElementById("day-select").value = detectTodayKey();
   updateWalletBadge();
-
   try {
     const res = await fetch("/schedule.json", { cache: "no-store" });
     if (!res.ok) throw new Error("No schedule.json");
     const data = await res.json();
     ALL_CINEMAS = data.theaters || [];
+    AVAILABLE_DATES = data.available_dates || [getTodayStrJST()];
+    selectedDateStr = AVAILABLE_DATES.includes(getTodayStrJST()) ? getTodayStrJST() : AVAILABLE_DATES[0];
+
     document.getElementById("theater-count-badge").textContent = `首都圏 ${ALL_CINEMAS.length}館`;
-    document.getElementById("data-status").textContent = `最新 (${data.date}) / ${ALL_CINEMAS.length}館対応`;
+    document.getElementById("data-status").textContent = `7日間データ同期済 (${ALL_CINEMAS.length}館)`;
   } catch {
+    AVAILABLE_DATES = [getTodayStrJST()];
+    selectedDateStr = AVAILABLE_DATES[0];
     document.getElementById("data-status").textContent = "スケジュール読込待機中";
   }
 
-  populateMovieDropdown();
+  buildDateTabs();
   renderAll();
 }
 
