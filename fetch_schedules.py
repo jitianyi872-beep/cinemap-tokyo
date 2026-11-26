@@ -8,8 +8,8 @@ from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
 
 JST = timezone(timedelta(hours=9))
-TODAY = datetime.now(JST)
-TODAY_STR = TODAY.strftime("%Y-%m-%d")
+NOW = datetime.now(JST)
+TARGET_DATES = [(NOW + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7)]
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -17,23 +17,28 @@ HEADERS = {
 }
 TIME_PATTERN = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 
-# 対象エリア判定（東京都全域、横浜・川崎・湘南近辺、埼玉南部）
 TARGET_PREFS = ["13", "14", "11"]
 EXCLUDE_KEYWORDS = ["小田原", "箱根", "横須賀", "平塚", "厚木", "海老名", "橋本", "熊谷", "深谷", "本庄", "久喜", "羽生", "秩父", "飯能", "狭山", "入間", "鶴ヶ島", "坂戸", "東松山", "菖蒲", "幸手", "春日部"]
+
+# TOHOシネマズ都心8館（レイトショー割引対象外館）の厳密識別
+TOHO_NO_LATE_KEYWORDS = ["日比谷", "シャンテ", "新宿", "池袋", "日本橋", "六本木", "渋谷", "上野"]
 
 def detect_chain(name):
     n = name.replace(" ", "").replace(" ", "")
     if "109シネマズプレミアム" in n: return "109_prem"
-    if "TOHOシネマズ" in n: return "toho"
+    if "TOHOシネマズ" in n:
+        if any(k in n for k in TOHO_NO_LATE_KEYWORDS):
+            return "toho_urban"
+        return "toho"
     if "ピカデリー" in n or "MOVIX" in n or "東劇" in n: return "smt"
     if "バルト9" in n or "T・ジョイ" in n or "ブルク13" in n: return "tjoy"
     if "シネマサンシャイン" in n: return "sunshine"
     if "109シネマズ" in n: return "109"
     if "ユナイテッド・シネマ" in n or "シネプレックス" in n: return "united"
     if "イオンシネマ" in n: return "aeon"
-    if any(k in n for k in ["テアトル新宿", "ヒューマントラストシネマ", "シネ・リーブル", "キネカ大森", "新所沢レッツシネパーク"]): return "tcg"
-    if "武蔵野館" in n or "シネマカリテ" in n: return "musashino"
+    if any(k in n for k in ["テアトル新宿", "ヒューマントラストシネマ", "キネカ大森", "角川シネマ有楽町", "シネスイッチ銀座"]): return "tcg"
     if "シネマート" in n: return "cinemart"
+    if "武蔵野館" in n or "シネマカリテ" in n: return "musashino"
     if "K's" in n or "ケイズシネマ" in n: return "ks"
     if "ユーロスペース" in n: return "euro"
     if "ル・シネマ" in n or "Bunkamura" in n: return "bunkamura"
@@ -46,10 +51,9 @@ def detect_chain(name):
     if "アップリンク" in n: return "uplink"
     if "チネチッタ" in n: return "citta"
     if "オデヲン" in n: return "odeza"
-    return "indie"  # その他独立系ミニシアター全般
+    return "indie"
 
 def geocode_theater(name, address_hint=""):
-    """国土地理院API（無料・キー不要）で劇場名/住所から緯度経度を取得"""
     queries = [name, address_hint] if address_hint else [name]
     for q in queries:
         if not q:
@@ -61,7 +65,6 @@ def geocode_theater(name, address_hint=""):
             with urllib.request.urlopen(req, timeout=10) as res:
                 data = json.loads(res.read().decode("utf-8"))
             if data and isinstance(data, list):
-                # 関東圏内の座標（緯度35.2〜36.1, 経度139.0〜140.1）を優先
                 for item in data:
                     coords = item.get("geometry", {}).get("coordinates", [])
                     if len(coords) == 2:
@@ -70,11 +73,10 @@ def geocode_theater(name, address_hint=""):
                             return lat, lng
         except Exception:
             pass
-        time.sleep(0.3)
+        time.sleep(0.25)
     return None, None
 
 def discover_all_theaters():
-    """東京・神奈川・埼玉の映画.com劇場一覧から該当地域の全館を取得"""
     theaters = {}
     for pref in TARGET_PREFS:
         try:
@@ -103,22 +105,21 @@ def discover_all_theaters():
             print(f"[WARN] Pref {pref} list failed: {e}")
     return list(theaters.values())
 
-def fetch_theater_page(url):
+def fetch_theater_7days(url):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=15) as res:
         html = res.read().decode("utf-8", errors="ignore")
     soup = BeautifulSoup(html, "html.parser")
 
-    # 住所・エリアヒント取得（ジオコーディング補助用）
     address = ""
     addr_el = soup.select_one("th:-soup-contains('住所') + td, .theater-address, address")
     if addr_el:
         address = addr_el.get_text(strip=True)
 
-    shows = []
+    by_date = {d: [] for d in TARGET_DATES}
     seen = set()
 
-    # 1. JSON-LD構造化データから当日分を抽出
+    # 1. JSON-LD構造化データから7日分を日付ごとに振り分け
     for script in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(script.string or "")
@@ -130,16 +131,25 @@ def fetch_theater_page(url):
                 for ev in events:
                     title = (ev.get("workPresented") or {}).get("name") or ev.get("name")
                     start_dt = ev.get("startDate", "")
-                    if title and TODAY_STR in start_dt and "T" in start_dt:
-                        t = start_dt.split("T")[1][:5]
-                        if (title, t) not in seen:
-                            seen.add((title, t))
-                            shows.append({"title": title, "start": t, "isLate": int(t.split(":")[0]) >= 20})
+                    if not title or "T" not in start_dt:
+                        continue
+                    date_part = start_dt.split("T")[0]
+                    if date_part in by_date:
+                        time_part = start_dt.split("T")[1][:5]
+                        key = (date_part, title, time_part)
+                        if key not in seen:
+                            seen.add(key)
+                            by_date[date_part].append({
+                                "title": title,
+                                "start": time_part,
+                                "isLate": int(time_part.split(":")[0]) >= 20
+                            })
         except Exception:
             continue
 
-    # 2. DOM構造からの当日分抽出（フォールバック）
-    if not shows:
+    # 2. JSON-LDが空の劇場は週間テーブルの各日列 (td / li) から7日分を抽出
+    total_found = sum(len(v) for v in by_date.values())
+    if total_found == 0:
         for heading in soup.select("h2, h3"):
             link = heading.find("a", href=re.compile(r"/movie/"))
             if not link:
@@ -148,14 +158,23 @@ def fetch_theater_page(url):
             if not title or len(title) < 2:
                 continue
             container = heading.find_parent(["section", "div", "article"]) or heading.parent
-            first_cell = container.select_one("td, .schedule-day:first-child, ul") or container
-            for hh, mm in TIME_PATTERN.findall(first_cell.get_text(" ")[:300]):
-                t = f"{int(hh):02d}:{mm}"
-                if (title, t) not in seen:
-                    seen.add((title, t))
-                    shows.append({"title": title, "start": t, "isLate": int(hh) >= 20})
+            day_cells = container.select("td, .schedule-day")
+            if not day_cells:
+                day_cells = [container]
+            for idx, cell in enumerate(day_cells[:7]):
+                d_str = TARGET_DATES[idx]
+                for hh, mm in TIME_PATTERN.findall(cell.get_text(" ")[:300]):
+                    t = f"{int(hh):02d}:{mm}"
+                    key = (d_str, title, t)
+                    if key not in seen:
+                        seen.add(key)
+                        by_date[d_str].append({
+                            "title": title,
+                            "start": t,
+                            "isLate": int(hh) >= 20
+                        })
 
-    return shows, address
+    return by_date, address
 
 def main():
     os.makedirs("public", exist_ok=True)
@@ -169,22 +188,21 @@ def main():
             geo_cache = {}
 
     theaters = discover_all_theaters()
-    print(f"[INFO] Discovered {len(theaters)} theaters across Tokyo/Kanagawa/Saitama")
+    print(f"[INFO] Discovered {len(theaters)} theaters")
 
     output_theaters = []
     for th in theaters:
         try:
-            shows, addr = fetch_theater_page(th["url"])
-            # 座標がキャッシュにない場合のみジオコーディング実行
+            by_date, addr = fetch_theater_7days(th["url"])
             if th["id"] not in geo_cache:
                 lat, lng = geocode_theater(th["name"], addr)
                 if lat and lng:
                     geo_cache[th["id"]] = {"lat": lat, "lng": lng, "addr": addr}
             coords = geo_cache.get(th["id"])
             if not coords:
-                print(f"[SKIP] No coords for {th['name']}")
                 continue
 
+            total_shows = sum(len(v) for v in by_date.values())
             output_theaters.append({
                 "id": th["id"],
                 "name": th["name"],
@@ -193,9 +211,9 @@ def main():
                 "addr": coords.get("addr", ""),
                 "lat": coords["lat"],
                 "lng": coords["lng"],
-                "shows": shows
+                "dates": by_date
             })
-            print(f"[OK] {th['name']} ({th['chain']}): {len(shows)} shows")
+            print(f"[OK] {th['name']} ({th['chain']}): {total_shows} shows across 7 days")
         except Exception as e:
             print(f"[WARN] Failed {th['name']}: {e}")
         time.sleep(0.7)
@@ -204,8 +222,8 @@ def main():
         json.dump(geo_cache, f, ensure_ascii=False, indent=2)
 
     output = {
-        "updated_at": TODAY.isoformat(),
-        "date": TODAY_STR,
+        "updated_at": NOW.isoformat(),
+        "available_dates": TARGET_DATES,
         "count": len(output_theaters),
         "theaters": output_theaters
     }
