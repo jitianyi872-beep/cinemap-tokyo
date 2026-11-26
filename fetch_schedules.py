@@ -1,6 +1,8 @@
 import json
+import os
 import re
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from bs4 import BeautifulSoup
@@ -8,87 +10,115 @@ from bs4 import BeautifulSoup
 JST = timezone(timedelta(hours=9))
 TODAY = datetime.now(JST)
 TODAY_STR = TODAY.strftime("%Y-%m-%d")
-TODAY_MD = f"{TODAY.month}/{TODAY.day}"  # 例: "11/26"
-
-# 全30館のIDと検索キーワード（映画.comの東京都劇場一覧から最新URLを自動解決）
-THEATER_TARGETS = [
-    {"id": "toho_shinjuku", "keys": ["TOHOシネマズ新宿", "TOHOシネマズ 新宿"], "fallback": "https://eiga.com/theater/13/130401/3258/"},
-    {"id": "toho_shibuya", "keys": ["TOHOシネマズ渋谷", "TOHOシネマズ 渋谷"], "fallback": "https://eiga.com/theater/13/130301/3075/"},
-    {"id": "toho_ikebukuro", "keys": ["TOHOシネマズ池袋", "TOHOシネマズ 池袋"], "fallback": "https://eiga.com/theater/13/130501/3311/"},
-    {"id": "toho_hibiya", "keys": ["TOHOシネマズ日比谷", "TOHOシネマズ 日比谷"], "fallback": "https://eiga.com/theater/13/130101/3284/"},
-    {"id": "toho_chanter", "keys": ["TOHOシネマズシャンテ", "TOHOシネマズ シャンテ"], "fallback": ""},
-    {"id": "toho_roppongi", "keys": ["TOHOシネマズ六本木", "六本木ヒルズ"], "fallback": "https://eiga.com/theater/13/130201/3044/"},
-    {"id": "toho_ueno", "keys": ["TOHOシネマズ上野", "TOHOシネマズ 上野"], "fallback": "https://eiga.com/theater/13/130601/3283/"},
-    {"id": "toho_nihonbashi", "keys": ["TOHOシネマズ日本橋", "TOHOシネマズ 日本橋"], "fallback": "https://eiga.com/theater/13/130102/3248/"},
-    {"id": "shinjuku_piccadilly", "keys": ["新宿ピカデリー"], "fallback": ""},
-    {"id": "marunouchi_piccadilly", "keys": ["丸の内ピカデリー"], "fallback": "https://eiga.com/theater/13/130101/3004/"},
-    {"id": "wald9", "keys": ["新宿バルト9"], "fallback": "https://eiga.com/theater/13/130401/3079/"},
-    {"id": "tjoy_shinagawa", "keys": ["PRINCE品川", "T・ジョイ"], "fallback": ""},
-    {"id": "gdcs_ikebukuro", "keys": ["グランドシネマサンシャイン"], "fallback": "https://eiga.com/theater/13/130501/3298/"},
-    {"id": "109_premium_shinjuku", "keys": ["109シネマズプレミアム新宿"], "fallback": "https://eiga.com/theater/13/130401/3333/"},
-    {"id": "109_futako", "keys": ["109シネマズ二子玉川"], "fallback": ""},
-    {"id": "uc_toyosu", "keys": ["ユナイテッド・シネマ豊洲"], "fallback": ""},
-    {"id": "theatre_shinjuku", "keys": ["テアトル新宿"], "fallback": "https://eiga.com/theater/13/130401/3072/"},
-    {"id": "htc_shibuya", "keys": ["ヒューマントラストシネマ渋谷"], "fallback": "https://eiga.com/theater/13/130301/3064/"},
-    {"id": "htc_yurakucho", "keys": ["ヒューマントラストシネマ有楽町"], "fallback": "https://eiga.com/theater/13/130101/3006/"},
-    {"id": "cinelibre_ikebukuro", "keys": ["シネ・リーブル池袋"], "fallback": ""},
-    {"id": "musashinokan", "keys": ["新宿武蔵野館"], "fallback": "https://eiga.com/theater/13/130401/3073/"},
-    {"id": "cinemart_shinjuku", "keys": ["シネマート新宿"], "fallback": "https://eiga.com/theater/13/130401/3076/"},
-    {"id": "ks_cinema", "keys": ["K's cinema", "ケイズシネマ"], "fallback": ""},
-    {"id": "eurospace", "keys": ["ユーロスペース"], "fallback": ""},
-    {"id": "bunkamura", "keys": ["ル・シネマ", "Bunkamura"], "fallback": ""},
-    {"id": "cinequinto", "keys": ["シネクイント"], "fallback": "https://eiga.com/theater/13/130301/3299/"},
-    {"id": "image_forum", "keys": ["イメージフォーラム"], "fallback": "https://eiga.com/theater/13/130301/3068/"},
-    {"id": "ebisu_garden", "keys": ["恵比寿ガーデンシネマ"], "fallback": ""},
-    {"id": "humax_ikebukuro", "keys": ["池袋HUMAXシネマズ"], "fallback": "https://eiga.com/theater/13/130501/3095/"},
-    {"id": "shin_bungeiza", "keys": ["新文芸坐"], "fallback": ""}
-]
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept-Language": "ja,en-US;q=0.9,en;q=0.8"
 }
-
 TIME_PATTERN = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 
-def resolve_tokyo_theater_urls():
-    """映画.comの東京都劇場一覧から全劇場の最新URLを自動マッピング"""
-    url_map = {}
-    try:
-        req = urllib.request.Request("https://eiga.com/theater/13/", headers=HEADERS)
-        with urllib.request.urlopen(req, timeout=15) as res:
-            html = res.read().decode("utf-8", errors="ignore")
-        soup = BeautifulSoup(html, "html.parser")
-        for a in soup.select("a[href*='/theater/13/']"):
-            href = a.get("href", "")
-            name = a.get_text(strip=True).replace(" ", "").replace(" ", "")
-            if re.search(r"/theater/13/\d+/\d+/$", href) and name:
+# 対象エリア判定（東京都全域、横浜・川崎・湘南近辺、埼玉南部）
+TARGET_PREFS = ["13", "14", "11"]
+EXCLUDE_KEYWORDS = ["小田原", "箱根", "横須賀", "平塚", "厚木", "海老名", "橋本", "熊谷", "深谷", "本庄", "久喜", "羽生", "秩父", "飯能", "狭山", "入間", "鶴ヶ島", "坂戸", "東松山", "菖蒲", "幸手", "春日部"]
+
+def detect_chain(name):
+    n = name.replace(" ", "").replace(" ", "")
+    if "109シネマズプレミアム" in n: return "109_prem"
+    if "TOHOシネマズ" in n: return "toho"
+    if "ピカデリー" in n or "MOVIX" in n or "東劇" in n: return "smt"
+    if "バルト9" in n or "T・ジョイ" in n or "ブルク13" in n: return "tjoy"
+    if "シネマサンシャイン" in n: return "sunshine"
+    if "109シネマズ" in n: return "109"
+    if "ユナイテッド・シネマ" in n or "シネプレックス" in n: return "united"
+    if "イオンシネマ" in n: return "aeon"
+    if any(k in n for k in ["テアトル新宿", "ヒューマントラストシネマ", "シネ・リーブル", "キネカ大森", "新所沢レッツシネパーク"]): return "tcg"
+    if "武蔵野館" in n or "シネマカリテ" in n: return "musashino"
+    if "シネマート" in n: return "cinemart"
+    if "K's" in n or "ケイズシネマ" in n: return "ks"
+    if "ユーロスペース" in n: return "euro"
+    if "ル・シネマ" in n or "Bunkamura" in n: return "bunkamura"
+    if "シネクイント" in n: return "parco"
+    if "イメージフォーラム" in n: return "imgforum"
+    if "恵比寿ガーデンシネマ" in n: return "ebisu"
+    if "HUMAX" in n: return "humax"
+    if "新文芸坐" in n: return "bungeiza"
+    if "シネマシティ" in n or "シネマ・ツー" in n: return "cinemacity"
+    if "アップリンク" in n: return "uplink"
+    if "チネチッタ" in n: return "citta"
+    if "オデヲン" in n: return "odeza"
+    return "indie"  # その他独立系ミニシアター全般
+
+def geocode_theater(name, address_hint=""):
+    """国土地理院API（無料・キー不要）で劇場名/住所から緯度経度を取得"""
+    queries = [name, address_hint] if address_hint else [name]
+    for q in queries:
+        if not q:
+            continue
+        try:
+            encoded = urllib.parse.quote(q)
+            url = f"https://msearch.gsi.go.jp/address-search/AddressSearch?q={encoded}"
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=10) as res:
+                data = json.loads(res.read().decode("utf-8"))
+            if data and isinstance(data, list):
+                # 関東圏内の座標（緯度35.2〜36.1, 経度139.0〜140.1）を優先
+                for item in data:
+                    coords = item.get("geometry", {}).get("coordinates", [])
+                    if len(coords) == 2:
+                        lng, lat = float(coords[0]), float(coords[1])
+                        if 35.2 <= lat <= 36.1 and 139.0 <= lng <= 140.1:
+                            return lat, lng
+        except Exception:
+            pass
+        time.sleep(0.3)
+    return None, None
+
+def discover_all_theaters():
+    """東京・神奈川・埼玉の映画.com劇場一覧から該当地域の全館を取得"""
+    theaters = {}
+    for pref in TARGET_PREFS:
+        try:
+            req = urllib.request.Request(f"https://eiga.com/theater/{pref}/", headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=15) as res:
+                html = res.read().decode("utf-8", errors="ignore")
+            soup = BeautifulSoup(html, "html.parser")
+            for a in soup.select(f"a[href*='/theater/{pref}/']"):
+                href = a.get("href", "")
+                m = re.search(rf"/theater/{pref}/(\d+)/(\d+)/$", href)
+                name = a.get_text(strip=True)
+                if not m or not name or len(name) < 2:
+                    continue
+                if any(ex in name for ex in EXCLUDE_KEYWORDS):
+                    continue
+                tid = f"t_{pref}_{m.group(2)}"
                 full_url = href if href.startswith("http") else f"https://eiga.com{href}"
-                url_map[name] = full_url
-    except Exception as e:
-        print(f"[WARN] Directory fetch failed: {e}")
-    return url_map
+                theaters[tid] = {
+                    "id": tid,
+                    "name": name,
+                    "pref": pref,
+                    "chain": detect_chain(name),
+                    "url": full_url
+                }
+        except Exception as e:
+            print(f"[WARN] Pref {pref} list failed: {e}")
+    return list(theaters.values())
 
-def find_url(target, url_map):
-    for key in target["keys"]:
-        norm_key = key.replace(" ", "").replace(" ", "")
-        for name, url in url_map.items():
-            if norm_key in name:
-                return url
-    return target["fallback"]
-
-def fetch_theater_schedule(url):
-    if not url:
-        return []
+def fetch_theater_page(url):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=15) as res:
         html = res.read().decode("utf-8", errors="ignore")
-
     soup = BeautifulSoup(html, "html.parser")
-    shows = []
-    seen_pairs = set()
 
-    # 1. JSON-LD構造化データから当日分のみ抽出（最も正確）
+    # 住所・エリアヒント取得（ジオコーディング補助用）
+    address = ""
+    addr_el = soup.select_one("th:-soup-contains('住所') + td, .theater-address, address")
+    if addr_el:
+        address = addr_el.get_text(strip=True)
+
+    shows = []
+    seen = set()
+
+    # 1. JSON-LD構造化データから当日分を抽出
     for script in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(script.string or "")
@@ -98,64 +128,87 @@ def fetch_theater_schedule(url):
                 if isinstance(events, dict):
                     events = [events]
                 for ev in events:
-                    work = ev.get("workPresented", {})
-                    title = work.get("name") or ev.get("name")
+                    title = (ev.get("workPresented") or {}).get("name") or ev.get("name")
                     start_dt = ev.get("startDate", "")
                     if title and TODAY_STR in start_dt and "T" in start_dt:
-                        time_part = start_dt.split("T")[1][:5]
-                        hh = int(time_part.split(":")[0])
-                        if (title, time_part) not in seen_pairs:
-                            seen_pairs.add((title, time_part))
-                            shows.append({"title": title, "start": time_part, "isLate": hh >= 20})
+                        t = start_dt.split("T")[1][:5]
+                        if (title, t) not in seen:
+                            seen.add((title, t))
+                            shows.append({"title": title, "start": t, "isLate": int(t.split(":")[0]) >= 20})
         except Exception:
             continue
 
-    if shows:
-        return shows
+    # 2. DOM構造からの当日分抽出（フォールバック）
+    if not shows:
+        for heading in soup.select("h2, h3"):
+            link = heading.find("a", href=re.compile(r"/movie/"))
+            if not link:
+                continue
+            title = link.get_text(strip=True)
+            if not title or len(title) < 2:
+                continue
+            container = heading.find_parent(["section", "div", "article"]) or heading.parent
+            first_cell = container.select_one("td, .schedule-day:first-child, ul") or container
+            for hh, mm in TIME_PATTERN.findall(first_cell.get_text(" ")[:300]):
+                t = f"{int(hh):02d}:{mm}"
+                if (title, t) not in seen:
+                    seen.add((title, t))
+                    shows.append({"title": title, "start": t, "isLate": int(hh) >= 20})
 
-    # 2. DOM構造からの当日分抽出（1作品につき最初の1日分セルのみ取得）
-    for heading in soup.select("h2, h3"):
-        link = heading.find("a", href=re.compile(r"/movie/"))
-        if not link:
-            continue
-        title = link.get_text(strip=True)
-        if not title or len(title) < 2:
-            continue
-
-        container = heading.find_parent(["section", "div", "article"]) or heading.parent
-        # 最初のスケジュールセル（当日列）に限定して時刻を抽出
-        first_cell = container.select_one("td, .schedule-day:first-child, ul") or container
-        times = TIME_PATTERN.findall(first_cell.get_text(" ")[:300])
-
-        for hh, mm in times:
-            start_str = f"{int(hh):02d}:{mm}"
-            if (title, start_str) not in seen_pairs:
-                seen_pairs.add((title, start_str))
-                shows.append({"title": title, "start": start_str, "isLate": int(hh) >= 20})
-
-    return shows
+    return shows, address
 
 def main():
-    url_map = resolve_tokyo_theater_urls()
-    print(f"[INFO] Resolved {len(url_map)} theater URLs in Tokyo")
+    os.makedirs("public", exist_ok=True)
+    geo_cache_path = "public/theaters_geo.json"
+    geo_cache = {}
+    if os.path.exists(geo_cache_path):
+        try:
+            with open(geo_cache_path, "r", encoding="utf-8") as f:
+                geo_cache = json.load(f)
+        except Exception:
+            geo_cache = {}
+
+    theaters = discover_all_theaters()
+    print(f"[INFO] Discovered {len(theaters)} theaters across Tokyo/Kanagawa/Saitama")
+
+    output_theaters = []
+    for th in theaters:
+        try:
+            shows, addr = fetch_theater_page(th["url"])
+            # 座標がキャッシュにない場合のみジオコーディング実行
+            if th["id"] not in geo_cache:
+                lat, lng = geocode_theater(th["name"], addr)
+                if lat and lng:
+                    geo_cache[th["id"]] = {"lat": lat, "lng": lng, "addr": addr}
+            coords = geo_cache.get(th["id"])
+            if not coords:
+                print(f"[SKIP] No coords for {th['name']}")
+                continue
+
+            output_theaters.append({
+                "id": th["id"],
+                "name": th["name"],
+                "chain": th["chain"],
+                "url": th["url"],
+                "addr": coords.get("addr", ""),
+                "lat": coords["lat"],
+                "lng": coords["lng"],
+                "shows": shows
+            })
+            print(f"[OK] {th['name']} ({th['chain']}): {len(shows)} shows")
+        except Exception as e:
+            print(f"[WARN] Failed {th['name']}: {e}")
+        time.sleep(0.7)
+
+    with open(geo_cache_path, "w", encoding="utf-8") as f:
+        json.dump(geo_cache, f, ensure_ascii=False, indent=2)
 
     output = {
         "updated_at": TODAY.isoformat(),
         "date": TODAY_STR,
-        "schedules": {}
+        "count": len(output_theaters),
+        "theaters": output_theaters
     }
-
-    for target in THEATER_TARGETS:
-        url = find_url(target, url_map)
-        try:
-            shows = fetch_theater_schedule(url)
-            print(f"[OK] {target['id']}: {len(shows)} shows ({url})")
-            output["schedules"][target["id"]] = shows
-        except Exception as e:
-            print(f"[WARN] Failed {target['id']} ({url}): {e}")
-            output["schedules"][target["id"]] = []
-        time.sleep(1.0)
-
     with open("public/schedule.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
