@@ -309,9 +309,11 @@ function calculateExactPrice(cinema, show, day, profile) {
 }
 
 const map = L.map("map", { zoomControl: false }).setView([35.685, 139.725], 12);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-  attribution: "&copy; OpenStreetMap &copy; CARTO", maxZoom: 18
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors",
+  maxZoom: 18
 }).addTo(map);
+  
 let markersLayer = L.layerGroup().addTo(map);
 let userMarker = null;
 
